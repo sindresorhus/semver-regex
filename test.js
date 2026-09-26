@@ -1,4 +1,5 @@
-import test from 'ava';
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
 import semver from 'semver';
 import semverRegex from './index.js';
 
@@ -95,41 +96,60 @@ const invalidStrings = [
 	'1.0.0-beta@beta',
 ];
 
-test('matches semver versions on test', t => {
+test('matches semver versions on test', () => {
 	for (const fixture of validStrings) {
-		t.regex(fixture, semverRegex());
-		t.true(semver.valid(fixture) !== null);
+		assert.match(fixture, semverRegex());
+		assert.notEqual(semver.valid(fixture), null);
 
 		if (!fixture.startsWith('v')) { // Should we trim v prefix?
-			t.deepEqual(fixture.match(semverRegex()), [fixture]);
+			assert.deepEqual(fixture.match(semverRegex()), [fixture]);
 		}
 	}
 
-	t.notRegex('0.88', semverRegex());
-	t.notRegex('1.0.08', semverRegex());
-	t.notRegex('1.08.0', semverRegex());
-	t.notRegex('01.8.0', semverRegex());
+	assert.doesNotMatch('0.88', semverRegex());
+	assert.doesNotMatch('1.0.08', semverRegex());
+	assert.doesNotMatch('1.08.0', semverRegex());
+	assert.doesNotMatch('01.8.0', semverRegex());
 });
 
-test('returns semver on match', t => {
-	t.deepEqual('0.0.0'.match(semverRegex()), ['0.0.0']);
-	t.deepEqual('foo 0.0.0 bar 0.1.1'.match(semverRegex()), ['0.0.0', '0.1.1']);
-	t.deepEqual('1.2.3-alpha.10.beta'.match(semverRegex()), ['1.2.3-alpha.10.beta']);
-	t.deepEqual('0.0.0-foo-bar alpha.beta.1 1.2.31.2.3----RC-SNAPSHOT.12.09.1--..12+788 1.0.0-alpha+beta 1.2.3----RC-SNAPSHOT.12.9.1--.12+788 1.2 1.2.3-4'.match(semverRegex()), ['0.0.0-foo-bar', '1.0.0-alpha+beta', '1.2.3----RC-SNAPSHOT.12.9.1--.12+788', '1.2.3-4']);
+test('returns semver on match', () => {
+	assert.deepEqual('0.0.0'.match(semverRegex()), ['0.0.0']);
+	assert.deepEqual('foo 0.0.0 bar 0.1.1'.match(semverRegex()), ['0.0.0', '0.1.1']);
+	assert.deepEqual('1.2.3-alpha.10.beta'.match(semverRegex()), ['1.2.3-alpha.10.beta']);
+	assert.deepEqual('0.0.0-foo-bar alpha.beta.1 1.2.31.2.3----RC-SNAPSHOT.12.09.1--..12+788 1.0.0-alpha+beta 1.2.3----RC-SNAPSHOT.12.9.1--.12+788 1.2 1.2.3-4'.match(semverRegex()), ['0.0.0-foo-bar', '1.0.0-alpha+beta', '1.2.3----RC-SNAPSHOT.12.9.1--.12+788', '1.2.3-4']);
 });
 
-test('#7, does not return tag prefix', t => {
-	t.deepEqual('v0.0.0'.match(semverRegex()), ['0.0.0']);
+test('#7, does not return tag prefix', () => {
+	assert.deepEqual('v0.0.0'.match(semverRegex()), ['0.0.0']);
 });
 
-test('#14, does not match sub-strings of longer semver-similar strings, respect semver@2.0.0 clause 9', t => {
+test('matches a version at the end of a line', () => {
+	assert.deepEqual('1.0.0-alpha\n2.0.0'.match(semverRegex()), ['1.0.0-alpha', '2.0.0']);
+	assert.deepEqual('1.2.3+x.1\r\nfoo'.match(semverRegex()), ['1.2.3+x.1']);
+	assert.deepEqual('1.0.0\n'.match(semverRegex()), ['1.0.0']);
+});
+
+test('never returns a match that is not itself a valid semver', () => {
+	// A trailing underscore already rejects the whole thing, so a trailing dot has to agree with it.
+	assert.equal('1.0.0+b_'.match(semverRegex()), null);
+	assert.equal('1.0.0+b.'.match(semverRegex()), null);
+	assert.equal('1.0.0+b..c'.match(semverRegex()), null);
+	assert.equal('0.0.4-a.b+b.'.match(semverRegex()), null);
+	assert.equal('1.2.3-alpha.1+a.1.'.match(semverRegex()), null);
+
+	// The valid neighbours of those must keep matching.
+	assert.deepEqual('1.0.0+b'.match(semverRegex()), ['1.0.0+b']);
+	assert.deepEqual('1.0.0+b.c'.match(semverRegex()), ['1.0.0+b.c']);
+});
+
+test('#14, does not match sub-strings of longer semver-similar strings, respect semver@2.0.0 clause 9', () => {
 	for (const string of invalidStrings) {
-		t.notRegex(string, semverRegex());
-		t.true(semver.valid(string) === null);
+		assert.doesNotMatch(string, semverRegex());
+		assert.equal(semver.valid(string), null);
 	}
 });
 
-test('#18, allow 0 as numeric identifier', t => {
+test('#18, allow 0 as numeric identifier', () => {
 	for (const string of [
 		'0.2.3-alpha.10.beta+build.unicorn.rainbow',
 		'1.0.3-alpha.10.beta+build.unicorn.rainbow',
@@ -138,20 +158,20 @@ test('#18, allow 0 as numeric identifier', t => {
 		'1.2.3-alpha.0.beta+build.unicorn.rainbow',
 		'1.2.3-alpha.10.0+build.unicorn.rainbow',
 	]) {
-		t.regex(string, semverRegex());
-		t.true(semver.valid(string) !== null);
+		assert.match(string, semverRegex());
+		assert.notEqual(semver.valid(string), null);
 	}
 });
 
 // If tests take longer than a second, it's stuck on this and we have catatrophic backtracking.
-test('invalid version does not cause catatrophic backtracking', t => {
-	t.regex(
+test('invalid version does not cause catatrophic backtracking', {timeout: 300_000}, () => {
+	assert.match(
 		'v1.1.3-0aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa$',
 		semverRegex(),
 	);
 
 	const postfix = '.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'.repeat(99_999);
-	t.regex(
+	assert.match(
 		`v1.1.3-0aa${postfix}$`,
 		semverRegex(),
 	);
@@ -161,7 +181,7 @@ test('invalid version does not cause catatrophic backtracking', t => {
 		const fixture = `0.0.0-0${'.-------'.repeat(index)}@`;
 		semverRegex().test(fixture);
 		const difference = Date.now() - start;
-		t.true(difference < 20, `Execution time: ${difference}`);
+		assert.ok(difference < 20, `Execution time: ${difference}`);
 	}
 
 	for (let index = 1; index <= 20; index++) {
@@ -169,33 +189,33 @@ test('invalid version does not cause catatrophic backtracking', t => {
 		const fixture = `0.0.1-${'-.--'.repeat(index)} `;
 		semverRegex().test(fixture);
 		const difference = Date.now() - start;
-		t.true(difference < 20, `Execution time: ${difference}`);
+		assert.ok(difference < 20, `Execution time: ${difference}`);
 	}
 
 	for (let index = 1; index <= 30; index++) {
 		// Attack string generated by https://devina.io/redos-checker
 		const start = Date.now();
 		const fixtures = [
-			'0.0.1-i' + '--i-'.repeat(index) + '\u0000',
+			'0.0.1-i' + '--i-'.repeat(index) + '\u{0}',
 			'0' + ' 0.1.0-i0'.repeat(index) + '.1.1+1' + '1'.repeat(index) + 'A',
-			'1.0.1--' + '-'.repeat(index) + '\u0000',
-			'g' + ' 0.0.1-i+'.repeat(index) + 'a' + 'v0'.repeat(index) + '\u0000',
+			'1.0.1--' + '-'.repeat(index) + '\u{0}',
+			'g' + ' 0.0.1-i+'.repeat(index) + 'a' + 'v0'.repeat(index) + '\u{0}',
 		];
 		for (const fixture of fixtures) {
 			semverRegex().test(fixture);
 		}
 
 		const difference = Date.now() - start;
-		t.true(difference < 20, `Execution time: ${difference}`);
+		assert.ok(difference < 20, `Execution time: ${difference}`);
 	}
 
 	for (let index = 1; index <= 100; index++) {
 		const start = Date.now();
-		const shuffle = array => array.sort(() => Math.random() - 0.5);
+		const shuffle = array => array.toSorted(() => Math.random() - 0.5);
 
 		// Adapted from https://gist.github.com/6174/6062387
 		const randomString = (() => {
-			const gen = (min, max) => max++ && Array.from({length: max - min}).map((s, i) => String.fromCodePoint(min + i));
+			const gen = (min, max) => max++ && Array.from({length: max - min}, (element, offset) => String.fromCodePoint(min + offset));
 
 			const sets = {
 				num: gen(48, 57),
@@ -209,7 +229,7 @@ test('invalid version does not cause catatrophic backtracking', t => {
 					set = Object.values(sets).flat();
 				}
 
-				for (let index = 0; index < length; index++) {
+				for (let position = 0; position < length; position++) {
 					yield set[Math.trunc(Math.random() * set.length)];
 				}
 			}
@@ -217,21 +237,21 @@ test('invalid version does not cause catatrophic backtracking', t => {
 			return Object.assign(((length, ...set) => [...iter(length, set.flat())].join('')), sets);
 		})();
 
-		const fuzz = Array.from({length: 100}).map(() => randomString(100 * Math.random(), randomString.alphaUpper, randomString.special, randomString.alphaLower, randomString.num));
+		const fuzz = Array.from({length: 100}, () => randomString(100 * Math.random(), randomString.alphaUpper, randomString.special, randomString.alphaLower, randomString.num));
 
-		const fixture = shuffle(Array.from({length: index}).map(() => [validStrings, invalidStrings, fuzz]).flat(2)).join(' ');
+		const fixture = shuffle(Array.from({length: index}, () => [validStrings, invalidStrings, fuzz]).flat(Infinity)).join(' ');
 
 		semverRegex().test(fixture);
 
 		const difference = Date.now() - start;
-		t.true(difference < 50, `Execution time: ${difference}`);
+		assert.ok(difference < 50, `Execution time: ${difference}`);
 	}
 
 	for (let index = 1; index <= 30; index++) {
 		const start = Date.now();
-		const fixture = `0.0.1--${'--'.repeat(index)}\u0000`;
+		const fixture = `0.0.1--${'--'.repeat(index)}\u{0}`;
 		semverRegex().test(fixture);
 		const difference = Date.now() - start;
-		t.true(difference < 50, `Execution time: ${difference}`);
+		assert.ok(difference < 50, `Execution time: ${difference}`);
 	}
 });

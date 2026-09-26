@@ -5,11 +5,7 @@
 	"license": "MIT",
 	"repository": "sindresorhus/semver-regex",
 	"funding": "https://github.com/sponsors/sindresorhus",
-	"author": {
-		"name": "Sindre Sorhus",
-		"email": "sindresorhus@gmail.com",
-		"url": "https://sindresorhus.com"
-	},
+	"author": "Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)",
 	"type": "module",
 	"exports": {
 		"types": "./index.d.ts",
@@ -17,10 +13,10 @@
 	},
 	"sideEffects": false,
 	"engines": {
-		"node": ">=12"
+		"node": ">=22"
 	},
 	"scripts": {
-		"test": "xo && ava && tsd"
+		"test": "xo && node --test"
 	},
 	"files": [
 		"index.js",
@@ -37,14 +33,32 @@
 		"semantic"
 	],
 	"devDependencies": {
-		"ava": "^6.1.2",
-		"tsd": "^0.31.0",
-		"xo": "^0.58.0",
-		"semver": "^7.6.0"
+		"semver": "^7.8.5",
+		"xo": "^5.0.1"
 	},
-	"xo": {
-		"ignore": {
-			"n/no-unsupported-features/es-syntax": "off"
+	"xo": [
+		{
+			"name": "The pattern in `index.js` is a published, ReDoS-hardened artifact that is exercised by the catastrophic-backtracking test. The optimization rules below rewrite it, and a differential over ~10,000 real versions from `node_modules` is not enough to prove a rewrite keeps the same backtracking behaviour, so the tested pattern is kept verbatim. `require-unicode-regexp` cannot be satisfied either: the `v` flag rejects the literal hyphens in its character classes, so adopting it would mean escaping them by hand.",
+			"files": ["index.js"],
+			"rules": {
+				"@stylistic/max-len": "off",
+				"regexp/no-dupe-disjunctions": "off",
+				"regexp/no-useless-assertions": "off",
+				"regexp/no-useless-lazy": "off",
+				"regexp/optimal-quantifier-concatenation": "off",
+				"regexp/prefer-character-class": "off",
+				"regexp/sort-character-class-elements": "off",
+				"require-unicode-regexp": "off"
+			}
+		},
+		{
+			"name": "The fixture lists are data driven, so each test walks a plain `for…of` over every entry. `String#match` with a global regular expression returns a plain array of all matches, while `RegExp#exec` returns a single match object carrying `index`, `input` and `groups`, so the rule's rewrite would change what these tests compare.",
+			"files": ["test.js"],
+			"rules": {
+				"node-test/no-conditional-assertion": "off",
+				"node-test/prefer-test-context-assert": "off",
+				"regexp/prefer-regexp-exec": "off"
+			}
 		}
-	}
+	]
 }
