@@ -210,7 +210,7 @@ test('invalid version does not cause catatrophic backtracking', {timeout: 300_00
 		semverRegex(),
 	);
 
-	for (let index = 1; index <= 5_000; index++) {
+	for (let index = 1; index <= 5000; index++) {
 		const start = Date.now();
 		const fixture = `0.0.0-0${'.-------'.repeat(index)}@`;
 		semverRegex().test(fixture);

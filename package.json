@@ -33,7 +33,7 @@
 		"semantic"
 	],
 	"devDependencies": {
-		"semver": "^7.8.5",
+		"semver": "^7.8.6",
 		"xo": "^5.0.1"
 	},
 	"xo": [
