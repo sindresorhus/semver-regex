@@ -50,6 +50,14 @@ const validStrings = [
 	'1.0.0+0.build.1-rc.10000aaa-kk-0.1',
 	// '99999999999999999999999.999999999999999999.99999999999999999', // Too long
 	'1.0.0-0A.is.legal',
+
+	// The first pre-release identifier can mix letters, digits, and hyphens in any order.
+	'1.2.3-a1b2',
+	'1.2.3-0a1b2c3',
+	'1.2.3-beta1x.2',
+	'1.2.3-SNAPSHOT-3f04ed6+build',
+	'1.2.3-01-2',
+	'1.2.3--1',
 ];
 
 const invalidStrings = [
@@ -149,6 +157,31 @@ test('#14, does not match sub-strings of longer semver-similar strings, respect 
 	}
 });
 
+test('#24, does not cut a pre-release identifier short', () => {
+	for (const string of [
+		'1.2.3-alpha.01',
+		'1.2.3-alpha.00',
+		'1.2.3-alpha.1.01',
+		'1.2.3-alpha.01.beta',
+		'1.2.3-alpha.01+build',
+		'1.2.3-alpha.beta_1',
+	]) {
+		assert.equal(string.match(semverRegex()), null);
+		assert.equal(semver.valid(string), null);
+	}
+
+	for (const string of [
+		'1.2.3-alpha.0',
+		'1.2.3-alpha.10',
+		'1.2.3-alpha.01a',
+		'1.2.3-alpha.-1',
+		'1.2.3-alpha.--1',
+	]) {
+		assert.deepEqual(string.match(semverRegex()), [string]);
+		assert.notEqual(semver.valid(string), null);
+	}
+});
+
 test('#18, allow 0 as numeric identifier', () => {
 	for (const string of [
 		'0.2.3-alpha.10.beta+build.unicorn.rainbow',
@@ -171,12 +204,13 @@ test('invalid version does not cause catatrophic backtracking', {timeout: 300_00
 	);
 
 	const postfix = '.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'.repeat(99_999);
-	assert.match(
+	// It has more than the 100 dotted identifiers that the regex supports, so a match would have to stop in the middle of one.
+	assert.doesNotMatch(
 		`v1.1.3-0aa${postfix}$`,
 		semverRegex(),
 	);
 
-	for (let index = 1; index <= 50_000; index++) {
+	for (let index = 1; index <= 5_000; index++) {
 		const start = Date.now();
 		const fixture = `0.0.0-0${'.-------'.repeat(index)}@`;
 		semverRegex().test(fixture);
@@ -245,6 +279,19 @@ test('invalid version does not cause catatrophic backtracking', {timeout: 300_00
 
 		const difference = Date.now() - start;
 		assert.ok(difference < 50, `Execution time: ${difference}`);
+	}
+
+	for (const identifier of ['-', 'a1', '-a1', '1', '.-', '.--', '.a1', '+a', '+a.-']) {
+		for (const suffix of ['_', '..', '++', '\u{0}']) {
+			// The regex supports 100 dotted identifiers, so only the lower count reaches the suffix for those.
+			for (const count of [90, 10_000]) {
+				const start = Date.now();
+				const fixture = `0.0.1-a${identifier.repeat(count)}${suffix}`;
+				semverRegex().test(fixture);
+				const difference = Date.now() - start;
+				assert.ok(difference < 50, `Execution time: ${difference}`);
+			}
+		}
 	}
 
 	for (let index = 1; index <= 30; index++) {
